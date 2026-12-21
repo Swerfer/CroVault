@@ -749,11 +749,10 @@ const vault4Abi                 = [
 const costManagerAddress        = "0x50E2c7201d5714e018a33203FbD92979BC51eee4";
 let factoryAddress;
 
-// ==== topic0 = Event VaultCreated in CostManager contract Topics 0 ====
+// VaultFactory.VaultCreated(address,address,uint256)
 const topic0                    = "0x0b045af6aff86dd2cda5342fd0329a354dc66759ff1eda00d7ecf13a76c7fb3b";
-const fetchVaultCountUrl        = `https://cronos.org/explorer/api?module=logs&action=getLogs&fromBlock=19160779&toBlock=latest&address=factoryAddress&topic0=${topic0}`;
-const cronosRpcUrl              = "https://evm-cronos.crypto.org";
-const cronosExplorerUrl         = "https://explorer.cronos.org";
+const cronosRpcUrl              = "https://evm.cronos.org";
+const cronosExplorerUrl         = "https://cronos.blockscout.com";
 
 // ==== Mapping of vault index, vault ABI and pretty names. ====
 // ==== This const must be in the .js after the vault#Abi's ====
@@ -984,19 +983,60 @@ function showVaultType(type) {
   document.querySelectorAll(`.vault-${type}`).forEach(el => el.classList.remove('displayNone'));
 }
 
+// Every clone increments the factory nonce, even when initialization fails.
+// Skip unchanged ranges, but count only successful VaultCreated events.
+async function countVaultEvents(rpc, address, from, to, before, after) {
+  if (after === before) return 0;
+  if (after < before) throw new Error("Inconsistent factory nonce");
+  if (to - from < 500) {
+    const logs = await rpc.getLogs({ address, topics: [topic0], fromBlock: from, toBlock: to });
+    return logs.length;
+  }
+
+  const mid = Math.floor((from + to) / 2);
+  const nonce = await rpc.getTransactionCount(address, mid);
+  const left = await countVaultEvents(rpc, address, from, mid, before, nonce);
+  const right = await countVaultEvents(rpc, address, mid + 1, to, nonce, after);
+  return left + right;
+}
+
 async function fetchVaultCount() {
-  const path = window.location.pathname.toLowerCase();
-  if (!(path.endsWith("/") || path.endsWith("/index") || path.endsWith("/index.html"))) return;
+  const output = document.getElementById("activeVaults");
+  if (!output) return;
+
   try {
-    const response = await fetch(fetchVaultCountUrl.replace("factoryAddress", factoryAddress));
-    const data = await response.json();
-    // Check if data looks good
-    if (data && data.status === "1" && Array.isArray(data.result)) {
-      const count = data.result.length; // Divide by 4 for the real user count;
-      document.getElementById("activeVaults").textContent = "Number of active vaults: " + count;
-    }
-  } catch {
-    document.getElementById("activeVaults").textContent = "";
+    const rpc = provider;
+    const address = factoryAddress.toLowerCase();
+    const block = await rpc.getBlockNumber();
+    const nonce = await rpc.getTransactionCount(address, block);
+    // Verified on Cronos mainnet through this block, inclusive.
+    const start = address === "0x3a2649a49c8bb5a9d0500bf0e43af27b706d084f"
+      ? { block: 113250000, nonce: 23, count: 19 }
+      : { block: 19160778, nonce: 0, count: 0 };
+    if (block < start.block || nonce < start.nonce) return;
+
+    const key = "crovault:created:25:" + address;
+    let base = start;
+    try {
+      const cached = JSON.parse(localStorage.getItem(key));
+      if (cached && Number.isSafeInteger(cached.block) && cached.block > start.block &&
+          cached.block <= block && Number.isSafeInteger(cached.nonce) &&
+          cached.nonce >= start.nonce && cached.nonce <= nonce &&
+          Number.isSafeInteger(cached.count) && cached.count >= start.count &&
+          cached.count - start.count <= cached.nonce - start.nonce) {
+        base = cached;
+      }
+    } catch { /* Storage is optional. */ }
+
+    const count = base.count + await countVaultEvents(
+      rpc, address, base.block + 1, block, base.nonce, nonce
+    );
+    output.textContent = "Vaults created: " + count;
+    try {
+      localStorage.setItem(key, JSON.stringify({ block, nonce, count }));
+    } catch { /* Private browsing may disable storage. */ }
+  } catch (error) {
+    console.warn("Could not load vault count", error);
   }
 }
 
@@ -1500,7 +1540,7 @@ async function hideOrShowCreateVault() {
           <div>
             <span>Vault ${index + 1}:</span>
             <span>${shortenAddress(vault)}</span>
-            <a href="https://explorer.cronos.org/address/${vault}" target="_blank" class="icon-btn" title="View on Cronos Explorer" style="margin-left: 6px;">
+            <a href="${cronosExplorerUrl}/address/${vault}" target="_blank" class="icon-btn" title="View on Blockscout" style="margin-left: 6px;">
               <i class="fas fa-external-link-alt"></i>
             </a>
             <button class="icon-btn" title="Copy Address" onclick="copyToClipboard('${vault}')">
@@ -5697,7 +5737,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   provider = provider || new ethers.providers.JsonRpcProvider(cronosRpcUrl);
 
   await getFactoryAddress();
-  await fetchVaultCount();    // ✅ Always fetch vault count
+  void fetchVaultCount();
   await getVaultUpsertCost(); // ✅ Always fetch cost info
   // ⛔ Skip the rest for index page
   const path = window.location.pathname.toLowerCase();
@@ -5719,8 +5759,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Set up button listeners
   document.getElementById("connectWalletBtn").addEventListener("click", async () => {
     if (walletAddress) {
-      // Already connected: go to Cronos Explorer
-      const url = `https://explorer.cronos.org/address/${walletAddress}`;
+      // Already connected: go to Blockscout
+      const url = `${cronosExplorerUrl}/address/${walletAddress}`;
       window.open(url, '_blank');
     } else {
       // Not connected: trigger wallet connect

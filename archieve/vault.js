@@ -5,8 +5,8 @@ let factoryAddress;
 // ==== topic0 = Event VaultCreated in CostManager contract Topics 0 ====
 const topic0              = "0x0b045af6aff86dd2cda5342fd0329a354dc66759ff1eda00d7ecf13a76c7fb3b";
 const fetchVaultCountUrl  = `https://cronos.org/explorer/api?module=logs&action=getLogs&fromBlock=18000000&toBlock=latest&address=factoryAddress&topic0=${topic0}`;
-const cronosRpcUrl        = "https://evm-cronos.crypto.org";
-const cronoScanUrl        = "https://cronoscan.com";
+const cronosRpcUrl        = "https://api-cronos-mainnet-archive.n.dwellir.com/ede52050-5b9f-4481-aa0d-fa3559f512fd";
+const cronoScanUrl        = "https://explorer.cronos.org";
 
 // ==== Contract ABI's ====
 

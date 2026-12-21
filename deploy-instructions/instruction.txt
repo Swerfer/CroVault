@@ -14,9 +14,9 @@ Verify at Cronos Explorer on succes, see Verify testnet.png
 
 Verify at Cronoscan: 
 
-npx hardhat flatten contracts/CostManager.sol > contracts/flattenedCostManager.sol
+npx hardhat flatten contracts/CostManager.sol   > contracts/flattenedCostManager.sol
 npx hardhat flatten contracts/vaultContract.sol > contracts/flattenedVaultContract.sol
-npx hardhat flatten contracts/vaultFactory.sol > contracts/flattenedVaultFactory.sol
+npx hardhat flatten contracts/vaultFactory.sol  > contracts/flattenedVaultFactory.sol
 
 Get the constructor abi:
  - Go to your contract on CronosScan
