@@ -94,8 +94,8 @@ This project is licensed under the [MIT License](./license.html).
 
 ## 📣 Support & Social
 
-- [Twitter / X](https://x.com/CroVault)
-- [Telegram](https://t.me/CroVault)
+- [Twitter / X](https://x.com/Swerfer)
+- [Telegram](https://t.me/Swerfer)
 
 ---
 
